@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCAM.TJ • Phishing Detector</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    
+    <!-- HTML5 QR + Barcode Scanner Library (добавлено) -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-mode">
+
+    <!-- AUTH SCREEN (ничего не изменено) -->
+    <div id="auth-screen" class="auth-screen">
+        <div class="auth-card glass">
+            <div class="logo-header">
+                <div class="logo">S</div>
+                <h1 class="neon-text">SCAM.TJ</h1>
+            </div>
+            <p class="tagline">Защита от фишинга и мошенничества</p>
+
+            <div id="auth-form-container">
+                <div class="auth-tabs">
+                    <button id="login-tab" class="auth-tab active">Вход</button>
+                    <button id="register-tab" class="auth-tab">Регистрация</button>
+                </div>
+
+                <form id="auth-form" class="auth-form">
+                    <div class="form-group">
+                        <label>Электронная почта</label>
+                        <input type="email" id="auth-email" placeholder="you@email.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Пароль</label>
+                        <input type="password" id="auth-password" placeholder="••••••••" required minlength="6">
+                    </div>
+                    <button id="auth-submit-btn" type="submit" class="submit-btn">
+                        <span id="submit-text">Создать аккаунт</span>
+                    </button>
+                </form>
+            </div>
+            <!-- Loading indicator for login/signup -->
+            <div id="auth-loading" class="loading-container hidden">
+                <div class="loading-spinner"></div>
+                <p id="auth-loading-text" style="color:#94a3b8; margin-top:12px;">Подождите...</p>
+            </div>
+
+                        <!-- IMPROVED OTP SCREEN -->
+            <div id="otp-container" class="otp-container hidden">
+                <div class="otp-header">
+                    <div class="logo" style="width:60px;height:60px;margin:0 auto 16px;">S</div>
+                    <h3>Подтвердите email</h3>
+                    <p>Код отправлен на <span id="otp-email-display" class="email"></span></p>
+                </div>
+
+                <div id="otp-boxes" class="otp-boxes"></div>
+
+                <button id="verify-otp-btn" class="submit-btn">Подтвердить OTP</button>
+                <button id="resend-otp-btn" class="resend-btn">Отправить код заново</button>
+            </div>
+
+            <div id="auth-message" class="auth-message"></div>
+        </div>
+    </div>
+
+    <!-- APP SCREEN -->
+    <div id="app-screen" class="app-screen hidden">
+        <nav class="top-nav glass">
+            <div class="nav-left">
+                <div class="logo-small">S</div>
+                <h1 class="neon-text">SCAM.TJ</h1>
+            </div>
+
+            <div class="nav-tabs desktop-only">
+                <button data-tab="scan" class="nav-tab active">🔍 Сканировать</button>
+                <button data-tab="history" class="nav-tab">📜 История</button>
+                <!-- Новое: QR & Штрих-коды -->
+                <button data-tab="qr" class="nav-tab">📱 QR & Штрих-коды</button>
+                <button data-tab="profile" class="nav-tab">👤 Профиль</button>
+            </div>
+
+            <button id="mobile-menu-btn" class="mobile-menu-btn mobile-only">☰</button>
+
+            <div class="nav-right">
+                <button id="theme-toggle" class="theme-btn">🌙</button>
+                <button id="logout-btn" class="logout-btn">Выйти</button>
+            </div>
+        </nav>
+
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="mobile-menu hidden">
+            <button data-tab="scan" class="mobile-menu-item">🔍 Сканировать URL</button>
+            <button data-tab="history" class="mobile-menu-item">📜 История</button>
+            <!-- Новое: QR & Штрих-коды -->
+            <button data-tab="qr" class="mobile-menu-item">📱 QR & Штрих-коды</button>
+            <button data-tab="profile" class="mobile-menu-item">👤 Профиль</button>
+        </div>
+
+        <main class="main-content">
+            <!-- SCAN SECTION (ничего не изменено) -->
+            <div id="scan-section" class="tab-content">
+                <div class="scan-box glass">
+                    <h2>Сканер фишинга</h2>
+                    <p class="subtitle">Введите любой URL для проверки</p>
+                    
+                    <div class="scan-input-wrapper">
+                        <input id="url-input" type="text" placeholder="https://example.com/..." class="url-input">
+                        <button id="scan-btn" class="scan-btn">СКАНИРОВАТЬ</button>
+                    </div>
+                                        <button id="paste-btn" class="paste-btn">📋 Вставить из буфера</button>
+
+                    <!-- Loading Animation -->
+                    <div id="scan-loading" class="loading-container">
+                        <div class="loading-spinner"></div>
+                        <p style="color:#94a3b8; margin-top:8px;">Анализируем URL...</p>
+                    </div>
+
+                    <div id="scan-results" class="scan-results hidden glass"></div>
+
+                    <div id="scan-results" class="scan-results hidden glass"></div>
+                </div>
+            </div>
+
+            <!-- НОВЫЙ QR & ШТРИХ-КОД СКАНЕР -->
+            <div id="qr-section" class="tab-content hidden">
+                <div class="qr-box glass">
+                    <h2>📱 Сканер QR-кодов и Штрих-кодов</h2>
+                    <p class="subtitle">Наведите камеру на код</p>
+                    
+                    <div id="qr-reader" style="width:100%; max-width:520px; margin:20px auto; border-radius:16px; overflow:hidden;"></div>
+                    
+                    <div class="qr-controls">
+                        <button id="start-qr-btn" class="scan-btn">▶ Начать сканирование</button>
+                        <button id="stop-qr-btn" class="scan-btn" style="display:none; background:#ef4444;">⏹ Остановить</button>
+                    </div>
+                    <p id="qr-result" class="qr-result"></p>
+                </div>
+            </div>
+
+            <!-- HISTORY SECTION (ничего не изменено) -->
+            <div id="history-section" class="tab-content hidden">
+                <div class="history-box glass">
+                    <div class="history-header">
+                        <h2>История сканирований</h2>
+                        <div class="history-actions">
+                            <input id="history-search" type="text" placeholder="Поиск..." class="history-search">
+                            <button id="export-csv-btn" class="export-btn">📤 Экспорт CSV</button>
+                            <button id="clear-history-btn" class="clear-btn">Очистить</button>
+                        </div>
+                    </div>
+                    <div id="history-list" class="history-list"></div>
+                </div>
+            </div>
+
+            <!-- PROFILE SECTION (ничего не изменено) -->
+            <div id="profile-section" class="tab-content hidden">
+                <div class="profile-card glass">
+                    <div class="profile-header">
+                        <div id="profile-avatar" class="avatar">👤</div>
+                        <div class="profile-info">
+                            <h2 id="profile-name">Asliddin</h2>
+                            <p id="profile-email" class="email"></p>
+                        </div>
+                    </div>
+
+                    <div class="profile-stats">
+                        <div class="stat">
+                            <div class="stat-label">Статус аккаунта</div>
+                            <div class="stat-value verified">ПРОВЕРЕН</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-label">Всего сканирований</div>
+                            <div id="scan-count" class="stat-value">0</div>
+                        </div>
+                    </div>
+
+                    <div class="edit-box">
+                        <h4>Изменить имя</h4>
+                        <input id="edit-name" type="text" placeholder="Новое имя" class="edit-input">
+                        <button id="save-name-btn" class="action-btn">Сохранить имя</button>
+                    </div>
+
+                    <div class="edit-box">
+                        <h4>Изменить пароль</h4>
+                        <input id="current-password" type="password" placeholder="Текущий пароль" class="edit-input">
+                        <input id="new-password" type="password" placeholder="Новый пароль" class="edit-input">
+                        <button id="change-password-btn" class="action-btn">Изменить пароль</button>
+                    </div>
+
+                    <button id="logout-from-profile" class="logout-full-btn">Выйти из аккаунта</button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="firebase.js"></script>
+    <script src="theme.js"></script>
+    <script src="auth.js"></script>
+    <script src="scanner.js"></script>
+    <script src="profile.js"></script>
+    <script src="history.js"></script>
+    <script src="qr-scanner.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
